@@ -2352,6 +2352,10 @@ input:disabled + .c-slider:before {
         <hr style="border: 0; border-top: 1px solid var(--border); margin: 10px 0;">
         <li onclick="switchView('soloTour')"><i class="fa-solid fa-user"></i> Solo Challenge</li>
 <li onclick="switchView('auction')"><i class="fa-solid fa-gavel"></i> Auction Tournament</li>
+        <li onclick="switchView('crewTour')">
+    <i class="fa-solid fa-people-group" style="color: #ec4899; text-shadow: 0 0 10px rgba(236, 72, 153, 0.5);"></i>
+    Crew Tournament
+        </li>
 <li onclick="switchView('duoTour')">
     <i class="fa-solid fa-user-group" style="color: #00d1ff; text-shadow: 0 0 10px rgba(0, 209, 255, 0.5);"></i> 
     Duo Challenge (2v2)
@@ -2935,6 +2939,9 @@ function switchView(viewName) {
     } else if (viewName === 'auction') {
         title.innerText = "AUCTION TOUR";
         renderAuctionTour(container);
+    } else if (viewName === 'crewTour') {
+        if(title) title.innerText = "CREW TOURNAMENT";
+        renderCrewTour(container);
     } else if (viewName === 'soloTour') {
         title.innerText = "SOLO TOUR";
         renderSoloTour(container);
@@ -4140,6 +4147,215 @@ loadAnnouncements();
         content.innerHTML = '<p style="text-align:center; color:#ef4444; padding:20px;">Duo Database Link Interrupted.</p>';
     }
         }
+        // ==========================================
+// CREW TOURNAMENT VIEWER (INDEX.HTML)
+// ==========================================
+async function renderCrewTour(container) {
+    // Hide search box
+    const sb = document.getElementById('playerSearchBox') || document.querySelector('.search-box');
+    if (sb) sb.style.display = 'none';
+
+    container.innerHTML = `
+        <div class="tour-nav-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:20px; border-bottom:1px solid var(--border); padding-bottom:15px;">
+            <h4 style="margin:0; font-size:0.8rem; color:#ec4899; text-transform:uppercase;">CREW TOUR</h4>
+            
+            <select id="crewNameSelector" class="tour-name-select" onchange="switchCrewTab()">
+                <option value="">Loading...</option>
+            </select>
+
+            <select id="crewTabSelector" class="tour-dropdown" style="color:#ec4899;" onchange="switchCrewTab()">
+                <option value="table">Points Table</option>
+                <option value="fixtures">Fixtures</option>
+                <option value="knockouts">Knockouts</option>
+                <option value="boot">Golden Boot</option>
+            </select>
+        </div>
+        <div id="crewContent"></div>
+    `;
+
+    try {
+        const res = await fetch(`${API}/api/crew/tournaments/all`);
+        const tours = await res.json();
+        const sel = document.getElementById('crewNameSelector');
+
+        if (Array.isArray(tours) && tours.length > 0) {
+            sel.innerHTML = tours.map(t => `<option value="${t._id}">${t.name}</option>`).join('');
+            switchCrewTab();
+        } else {
+            sel.innerHTML = '<option value="">No Crew Tours</option>';
+            document.getElementById('crewContent').innerHTML = '<p style="text-align:center; padding:30px; color:var(--text-dim);">No Crew Tournaments active yet.</p>';
+        }
+    } catch (e) { console.error(e); }
+}
+
+async function switchCrewTab() {
+    const tourId = document.getElementById('crewNameSelector').value;
+    const tab = document.getElementById('crewTabSelector').value;
+    const content = document.getElementById('crewContent');
+
+    if (!tourId) return;
+    content.innerHTML = '<p style="text-align:center; padding:30px;"><i class="fa-solid fa-circle-notch fa-spin" style="color:#ec4899;"></i> Syncing Crew Data...</p>';
+
+    try {
+        // Fetch Crew Logos for rendering
+        const crewsRes = await fetch(`${API}/api/crew/teams/all`);
+        const allCrews = await crewsRes.json();
+        const logoMap = {};
+        allCrews.forEach(c => logoMap[c.name] = c.logo);
+
+        // --- 1. GROUP-DIVIDED POINTS TABLE ---
+        if (tab === 'table') {
+            const res = await fetch(`${API}/api/crew/standings/${tourId}`);
+            const data = await res.json();
+
+            if (!data || data.length === 0) {
+                content.innerHTML = '<p style="text-align:center; padding:30px;">Table not initialized.</p>';
+                return;
+            }
+
+            const groups = {};
+            data.forEach(row => {
+                const gName = row.group || "Group A";
+                if (!groups[gName]) groups[gName] = [];
+                groups[gName].push(row);
+            });
+
+            const sortedGroups = Object.keys(groups).sort();
+            let html = '';
+
+            sortedGroups.forEach(gName => {
+                const rows = groups[gName].sort((a,b) => b.points - a.points || (b.gf - b.ga) - (a.gf - a.ga) || b.wins - a.wins);
+                html += `
+                    <div style="margin-bottom:30px;">
+                        <div style="background:rgba(236, 72, 153, 0.12); color:#ec4899; padding:8px 16px; border-radius:8px; font-weight:900; font-family:'Orbitron'; font-size:0.75rem; margin-bottom:10px; display:inline-block; border:1px solid rgba(236, 72, 153, 0.3);">
+                            <i class="fa-solid fa-layer-group"></i> ${gName.toUpperCase()}
+                        </div>
+                        <div class="pts-table-wrapper">
+                            <table class="pts-table" id="nexus-points-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th class="col-team-name">CREW</th>
+                                        <th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th style="color:var(--gold)">PTS</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rows.map((s, i) => {
+                                        const gd = (s.gf || 0) - (s.ga || 0);
+                                        return `
+                                        <tr class="${i < 2 ? 'row-highlight' : ''}">
+                                            <td style="color:#ec4899; font-weight:bold;">${i + 1}</td>
+                                            <td class="col-team-name">
+                                                ${logoMap[s.participant] ? `<img src="${logoMap[s.participant]}" style="width:20px; height:20px; object-fit:contain; vertical-align:middle; margin-right:6px;">` : ''}
+                                                ${s.participant}
+                                            </td>
+                                            <td>${s.played}</td><td>${s.wins}</td><td>${s.draws}</td><td>${s.losses}</td>
+                                            <td style="color:${gd >= 0 ? '#10b981' : '#ef4444'}; font-weight:bold;">${gd > 0 ? '+'+gd : gd}</td>
+                                            <td class="col-pts-bold">${s.points}</td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            });
+            content.innerHTML = html;
+        }
+
+        // --- 2. FIXTURES (WITH EXPANDABLE MEMBER MATCHES) ---
+        else if (tab === 'fixtures' || tab === 'knockouts') {
+            const res = await fetch(`${API}/api/crew/fixtures/${tourId}`);
+            const allMatches = await res.json();
+
+            const mainMatches = allMatches.filter(m => !m.isSubFixture && (tab === 'knockouts' ? m.type === 'Knockout' : m.type !== 'Knockout'));
+            const subMatches = allMatches.filter(m => m.isSubFixture);
+
+            if (mainMatches.length === 0) {
+                content.innerHTML = `<p style="text-align:center; padding:30px; color:var(--text-dim);">No ${tab} matches scheduled yet.</p>`;
+                return;
+            }
+
+            content.innerHTML = mainMatches.map(m => {
+                const mySubs = subMatches.filter(sub => sub.parentFixtureId === m._id);
+                const hasSubs = mySubs.length > 0;
+
+                return `
+                    <div class="match-card-wrapper" style="margin-bottom:12px; border:1px solid var(--border); border-radius:15px; overflow:hidden; background:rgba(255,255,255,0.02);">
+                        <div style="background:rgba(236, 72, 153, 0.08); padding:6px 15px; font-size:0.65rem; color:#ec4899; font-weight:900; letter-spacing:1.5px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+                            <span>${m.stage.toUpperCase()}</span>
+                            <span style="color:var(--text-dim);">${m.group}</span>
+                        </div>
+                        <div class="match-card" style="margin-bottom:0; border:none; display:flex; justify-content:space-between; align-items:center; padding:15px;">
+                            <div style="flex:1; font-weight:800; display:flex; align-items:center; gap:8px;">
+                                ${logoMap[m.playerA] ? `<img src="${logoMap[m.playerA]}" style="width:24px; height:24px; object-fit:contain;">` : ''}
+                                <span>${m.playerA}</span>
+                            </div>
+                            <div style="text-align:center; min-width:80px;">
+                                <b style="background:var(--bg); padding:5px 12px; border-radius:8px; color:#ec4899; border:1px solid rgba(236,72,153,0.3);">
+                                    ${m.status === 'Completed' ? `${m.scoreA} - ${m.scoreB}` : 'VS'}
+                                </b>
+                            </div>
+                            <div style="flex:1; text-align:right; font-weight:800; display:flex; align-items:center; justify-content:flex-end; gap:8px;">
+                                <span>${m.playerB}</span>
+                                ${logoMap[m.playerB] ? `<img src="${logoMap[m.playerB]}" style="width:24px; height:24px; object-fit:contain;">` : ''}
+                            </div>
+                            ${hasSubs ? `<i class="fa-solid fa-chevron-down" onclick="toggleCrewSubs('${m._id}', this)" style="margin-left:12px; color:#ec4899; cursor:pointer; transition:0.3s;"></i>` : ''}
+                        </div>
+
+                        <!-- Nested Member Clashes -->
+                        <div id="crew-subs-${m._id}" style="display:none; background:rgba(0,0,0,0.4); border-top:1px solid var(--border); padding:10px;">
+                            ${mySubs.map(s => `
+                                <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 15px; border-bottom:1px solid rgba(255,255,255,0.03);">
+                                    <span style="font-size:0.8rem; font-weight:700; color:#cbd5e1;">${s.playerA}</span>
+                                    <span style="font-family:monospace; color:#ec4899; font-weight:900;">
+                                        ${s.status === 'Completed' ? `${s.scoreA} - ${s.scoreB}` : 'VS'}
+                                    </span>
+                                    <span style="font-size:0.8rem; font-weight:700; color:#cbd5e1; text-align:right;">${s.playerB}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- 3. CREW GOLDEN BOOT ---
+        else if (tab === 'boot') {
+            const res = await fetch(`${API}/api/crew/goals/${tourId}`);
+            const data = await res.json();
+
+            if (!data || data.length === 0) {
+                content.innerHTML = '<p style="text-align:center; padding:30px; color:var(--text-dim);">No goals recorded in Crew Member clashes yet.</p>';
+                return;
+            }
+
+            content.innerHTML = `
+                <table class="ranking-table">
+                    <thead><tr><th>#</th><th style="text-align:left;">PLAYER</th><th style="text-align:left;">CREW</th><th style="text-align:right;">GOALS</th></tr></thead>
+                    <tbody>
+                        ${data.map((p, i) => `
+                        <tr>
+                            <td class="rank-col" style="color:${i===0?'var(--gold)':'#ec4899'}">${i+1}</td>
+                            <td><b>${p.name}</b></td>
+                            <td style="font-size:0.75rem; color:var(--text-dim);">${p.crewName}</td>
+                            <td style="text-align:right; font-weight:900; color:#ec4899;">${p.goals}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+    } catch (e) {
+        content.innerHTML = '<p style="color:red; text-align:center; padding:20px;">Crew sync error.</p>';
+    }
+}
+
+function toggleCrewSubs(id, icon) {
+    const box = document.getElementById(`crew-subs-${id}`);
+    const isHidden = box.style.display === 'none';
+    box.style.display = isHidden ? 'block' : 'none';
+    icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+                                        }
         // --- CHAMPION CELEBRATION & FIREWORKS ENGINE ---
 let celebrationTimer = null;
 let fireworksAnimId = null;
