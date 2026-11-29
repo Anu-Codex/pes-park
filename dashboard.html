@@ -54,6 +54,7 @@
             <button class="nav-tab" onclick="showSection('sec-players', this)">Players</button>
             <button class="nav-tab" onclick="showSection('sec-teams', this)">Teams</button>
             <button class="nav-tab" onclick="showSection('sec-smart', this)">Smart Center</button>
+            <button class="nav-tab" style="color: #ec4899;" onclick="showSection('sec-crew', this)">Crew Tour</button>
             <button class="nav-tab" onclick="showSection('sec-prestige', this)">HOF</button>
             <button class="nav-tab" onclick="showSection('sec-requests', this)">NMS Inbox</button>
             <button class="nav-tab" onclick="showSection('sec-trophies', this)">CUSTOM TROPHIES</button>
@@ -685,6 +686,109 @@
     </button>
 </div>
         </div>
+        <!-- CREW TOURNAMENT SYSTEM -->
+<div id="sec-crew" class="admin-section">
+
+    <!-- 1. CREATE CREW TEAM -->
+    <div class="sub-box" style="border-left: 4px solid #ec4899;">
+        <h4 style="color:#ec4899;"><i class="fa-solid fa-people-group"></i> 1. Create Crew Team</h4>
+        <div class="grid-2">
+            <input type="text" id="crewTeamName" placeholder="Crew Name (e.g. SHADOW ELITE)">
+            <input type="text" id="crewTeamLogo" placeholder="Crew Logo URL (ImgBB)">
+        </div>
+        <p style="font-size:0.7rem; color:var(--text-dim); margin:5px 0;">Select Crew Members from Players DB:</p>
+        <input type="text" id="crewMemberSearch" placeholder="Search player to add..." oninput="filterCrewMemberCheckboxes()" style="margin-bottom:8px;">
+        <div id="crewMemberCheckList" class="list-container" style="max-height:150px;"></div>
+        <button type="button" onclick="createCrewTeam()" class="btn-green" style="background:#ec4899; color:white; margin-top:10px;">
+            CREATE CREW TEAM
+        </button>
+    </div>
+
+    <!-- 2. CREATE GROUP-DIVIDED CREW TOURNAMENT -->
+    <div class="sub-box" style="border-left: 4px solid #ec4899;">
+        <h4 style="color:#ec4899;"><i class="fa-solid fa-layer-group"></i> 2. Create Group-Divided Crew Tour</h4>
+        <div class="grid-2">
+            <input type="text" id="crewTourName" placeholder="Tour Name (e.g. Crew Cup S1)">
+            <select id="crewGroupCount" onchange="renderCrewGroupAssigners()">
+                <option value="2">2 Groups (A - B)</option>
+                <option value="3">3 Groups (A - C)</option>
+                <option value="4" selected>4 Groups (A - D)</option>
+                <option value="6">6 Groups (A - F)</option>
+                <option value="8">8 Groups (A - H)</option>
+            </select>
+        </div>
+
+        <p style="font-size:0.7rem; color:var(--accent); margin:10px 0 5px;">Assign Crew Teams into Specific Groups:</p>
+        <div id="crewGroupContainers">
+            <!-- Dynamic Group Boxes generated here -->
+        </div>
+
+        <button type="button" onclick="createCrewTournament()" class="btn-green" style="background:#ec4899; color:white; margin-top:12px;">
+            INITIALIZE CREW TOURNAMENT
+        </button>
+    </div>
+
+    <!-- 3. GENERATE CREW TEAM MATCH -->
+    <div class="sub-box" style="border-left: 4px solid var(--gold);">
+        <h4 style="color:var(--gold);"><i class="fa-solid fa-calendar-plus"></i> 3. Generate Crew Team Match</h4>
+        <select id="crewFixTourSelect" onchange="loadCrewFixGroups()">
+            <option value="">Select Crew Tournament...</option>
+        </select>
+        <div class="grid-2">
+            <select id="crewFixGroupSelect" onchange="loadCrewFixTeams()">
+                <option value="">Select Group / Stage...</option>
+            </select>
+            <input type="text" id="crewFixStage" placeholder="Stage (e.g. Matchday 1, Final)">
+        </div>
+        <div class="grid-2">
+            <select id="crewFixTeamA"><option>Crew A...</option></select>
+            <select id="crewFixTeamB"><option>Crew B...</option></select>
+        </div>
+        <button type="button" onclick="createCrewTeamFixture()" class="btn-gold">ADD CREW TEAM MATCH</button>
+    </div>
+
+    <!-- 4. GENERATE CREW MEMBER VS MEMBER MATCH -->
+    <div class="sub-box" style="border-left: 4px solid var(--accent);">
+        <h4 style="color:var(--accent);"><i class="fa-solid fa-people-arrows"></i> 4. Create Crew Member Match</h4>
+        <select id="crewSubTourSelect" onchange="loadCrewParentFixtures()">
+            <option value="">Select Crew Tournament...</option>
+        </select>
+        <select id="crewSubParentSelect" onchange="loadCrewMembersForMatch()">
+            <option value="">Select Parent Crew Match...</option>
+        </select>
+        <div class="grid-2">
+            <div>
+                <label id="crewLabelA" style="font-size:0.6rem; color:var(--accent);">CREW A PLAYER</label>
+                <select id="crewSubPlayerA"></select>
+            </div>
+            <div>
+                <label id="crewLabelB" style="font-size:0.6rem; color:var(--accent);">CREW B PLAYER</label>
+                <select id="crewSubPlayerB"></select>
+            </div>
+        </div>
+        <button type="button" onclick="createCrewMemberFixture()" class="btn-green">ADD MEMBER CLASH</button>
+    </div>
+
+    <!-- 5. CREW RESULT CENTRE & TABLE SYNC -->
+    <div class="sub-box" style="border-left: 4px solid #ef4444;">
+        <h4 style="color:#ef4444;"><i class="fa-solid fa-square-poll-vertical"></i> 5. Crew Result Centre</h4>
+        <select id="crewResTourSelect" onchange="loadCrewManagementFixtures()">
+            <option value="">Select Crew Tournament...</option>
+        </select>
+
+        <div id="crewManagementList" class="list-container" style="margin-top:12px; max-height:350px;"></div>
+
+        <div class="grid-2" style="margin-top:15px;">
+            <button type="button" onclick="recalcCrewTable()" class="btn-gold" style="font-size:0.75rem;">
+                🔄 REBUILD POINTS TABLE
+            </button>
+            <button type="button" onclick="deleteCrewTournament()" class="delete-btn" style="width:100% !important; padding:12px !important;">
+                🗑️ DELETE CREW TOUR
+            </button>
+        </div>
+    </div>
+
+</div>
 
         <!-- 5. PRESTIGE (SMART HOF) -->
 <div id="sec-prestige" class="admin-section">
@@ -1207,6 +1311,7 @@ const uclSoloSel = document.getElementById('uclSoloTourSelect');
     } catch (e) { console.error("Sync Error", e); }
         syncDuoDropdowns();
         loadFreeAgentsDropdown();
+        loadCrewAdminData();
         loadCelebrationPlayers();
         loadGloryAdminList();
         loadGiveawayAdminList();
@@ -3674,6 +3779,334 @@ async function executeTeamRename() {
         alert("Server connection failed.");
     }
         }
+        // ==========================================
+// CREW TOURNAMENT DASHBOARD LOGIC
+// ==========================================
+let cachedCrewTeams = [];
+let cachedCrewTours = [];
+
+async function loadCrewAdminData() {
+    try {
+        const [teamsRes, toursRes, playersRes] = await Promise.all([
+            fetch(`${API}/api/crew/teams/all`),
+            fetch(`${API}/api/crew/tournaments/all`),
+            fetch(`${API}/api/players`)
+        ]);
+
+        cachedCrewTeams = await teamsRes.json();
+        cachedCrewTours = await toursRes.json();
+        const allPlayers = await playersRes.json();
+
+        // 1. Populate Crew Member Checkboxes
+        const memberBox = document.getElementById('crewMemberCheckList');
+        if (memberBox && Array.isArray(allPlayers)) {
+            memberBox.innerHTML = allPlayers.map(p => `
+                <div class="crew-m-item" style="display:flex; gap:10px; padding:6px; border-bottom:1px solid rgba(255,255,255,0.03);">
+                    <input type="checkbox" class="crew-member-cb" value="${p.name}" style="width:18px; height:18px; margin:0;">
+                    <label style="font-size:0.85rem;">${p.name}</label>
+                </div>
+            `).join('');
+        }
+
+        // 2. Render Group Assigners for Tournament Creation
+        renderCrewGroupAssigners();
+
+        // 3. Populate Crew Tournament Dropdowns
+        const tourOpts = '<option value="">Select Crew Tournament...</option>' + 
+            cachedCrewTours.map(t => `<option value="${t._id}">${t.name}</option>`).join('');
+        
+        ['crewFixTourSelect', 'crewSubTourSelect', 'crewResTourSelect'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = tourOpts;
+        });
+
+    } catch (e) { console.error("Crew Admin load error:", e); }
+}
+
+function filterCrewMemberCheckboxes() {
+    const q = document.getElementById('crewMemberSearch').value.toLowerCase();
+    document.querySelectorAll('.crew-m-item').forEach(el => {
+        el.style.display = el.innerText.toLowerCase().includes(q) ? 'flex' : 'none';
+    });
+}
+
+async function createCrewTeam() {
+    const name = document.getElementById('crewTeamName').value.trim();
+    const logo = document.getElementById('crewTeamLogo').value.trim();
+    const members = Array.from(document.querySelectorAll('.crew-member-cb:checked')).map(cb => cb.value);
+
+    if (!name) return alert("Enter a Crew Name!");
+
+    const res = await fetch(`${API}/api/crew/teams/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, logo, members })
+    });
+
+    if (res.ok) {
+        alert(`✅ Crew Team "${name}" created with ${members.length} members!`);
+        document.getElementById('crewTeamName').value = "";
+        document.getElementById('crewTeamLogo').value = "";
+        document.querySelectorAll('.crew-member-cb').forEach(cb => cb.checked = false);
+        loadCrewAdminData();
+    } else {
+        const err = await res.json();
+        alert("❌ " + err.error);
+    }
+}
+
+// Dynamic Group Generator
+function renderCrewGroupAssigners() {
+    const count = parseInt(document.getElementById('crewGroupCount').value) || 2;
+    const container = document.getElementById('crewGroupContainers');
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+    let html = '';
+    for (let i = 0; i < count; i++) {
+        const gName = `Group ${letters[i]}`;
+        html += `
+            <div style="background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px;">
+                <b style="color:#ec4899; font-size:0.8rem; display:block; margin-bottom:8px;">${gName.toUpperCase()}</b>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                    ${cachedCrewTeams.map(t => `
+                        <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer;">
+                            <input type="checkbox" class="crew-grp-cb" data-group="${gName}" value="${t.name}" style="width:16px; height:16px; margin:0;">
+                            <span>${t.name}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+}
+
+async function createCrewTournament() {
+    const name = document.getElementById('crewTourName').value.trim();
+    const groupCount = parseInt(document.getElementById('crewGroupCount').value);
+    if (!name) return alert("Enter Tournament Name!");
+
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const groups = [];
+
+    for (let i = 0; i < groupCount; i++) {
+        const gName = `Group ${letters[i]}`;
+        const checked = Array.from(document.querySelectorAll(`.crew-grp-cb[data-group="${gName}"]:checked`)).map(cb => cb.value);
+        if (checked.length > 0) {
+            groups.push({ groupName: gName, teams: checked });
+        }
+    }
+
+    if (groups.length === 0) return alert("Assign at least one Crew Team into a group!");
+
+    const res = await fetch(`${API}/api/crew/tournaments/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, groupCount, groups })
+    });
+
+    if (res.ok) {
+        alert("🏆 Crew Tournament Created & Group Tables Initialized!");
+        document.getElementById('crewTourName').value = "";
+        loadCrewAdminData();
+    } else {
+        alert("Error creating tournament");
+    }
+}
+
+// Team Match Generator
+function loadCrewFixGroups() {
+    const tourId = document.getElementById('crewFixTourSelect').value;
+    const tour = cachedCrewTours.find(t => t._id === tourId);
+    const grpSel = document.getElementById('crewFixGroupSelect');
+
+    if (!tour) return;
+
+    grpSel.innerHTML = '<option value="">Select Group / Stage...</option>' + 
+        tour.groups.map(g => `<option value="${g.groupName}">${g.groupName}</option>`).join('') +
+        `<option value="Knockout">Knockout Stage (All Teams)</option>`;
+}
+
+function loadCrewFixTeams() {
+    const tourId = document.getElementById('crewFixTourSelect').value;
+    const grpName = document.getElementById('crewFixGroupSelect').value;
+    const tour = cachedCrewTours.find(t => t._id === tourId);
+    if (!tour || !grpName) return;
+
+    let teams = [];
+    if (grpName === "Knockout") {
+        tour.groups.forEach(g => teams.push(...g.teams));
+    } else {
+        const grp = tour.groups.find(g => g.groupName === grpName);
+        teams = grp ? grp.teams : [];
+    }
+
+    const opts = teams.map(t => `<option value="${t}">${t}</option>`).join('');
+    document.getElementById('crewFixTeamA').innerHTML = opts;
+    document.getElementById('crewFixTeamB').innerHTML = opts;
+}
+
+async function createCrewTeamFixture() {
+    const tourId = document.getElementById('crewFixTourSelect').value;
+    const groupVal = document.getElementById('crewFixGroupSelect').value;
+    const stage = document.getElementById('crewFixStage').value || (groupVal === "Knockout" ? "Knockout Match" : "Group Stage");
+    const playerA = document.getElementById('crewFixTeamA').value;
+    const playerB = document.getElementById('crewFixTeamB').value;
+
+    if (!tourId || !groupVal || !playerA || !playerB) return alert("Select all fields!");
+
+    const isKO = groupVal === "Knockout";
+
+    const res = await fetch(`${API}/api/crew/fixtures/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            tourId,
+            group: isKO ? "Knockouts" : groupVal,
+            stage,
+            type: isKO ? "Knockout" : "League",
+            isSubFixture: false,
+            playerA,
+            playerB
+        })
+    });
+    if (res.ok) alert(`✅ Crew Team Match added (${stage})!`);
+}
+
+// Member vs Member Match Generator
+async function loadCrewParentFixtures() {
+    const tourId = document.getElementById('crewSubTourSelect').value;
+    const parentSel = document.getElementById('crewSubParentSelect');
+    if (!tourId) return;
+
+    const res = await fetch(`${API}/api/crew/fixtures/${tourId}`);
+    const matches = await res.json();
+    const mainMatches = matches.filter(m => !m.isSubFixture);
+
+    parentSel.innerHTML = '<option value="">Select Crew Match...</option>' + 
+        mainMatches.map(m => `<option value="${m._id}" data-ca="${m.playerA}" data-cb="${m.playerB}" data-grp="${m.group}">${m.playerA} vs ${m.playerB} (${m.stage})</option>`).join('');
+}
+
+async function loadCrewMembersForMatch() {
+    const sel = document.getElementById('crewSubParentSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const crewA = opt.getAttribute('data-ca');
+    const crewB = opt.getAttribute('data-cb');
+    if (!crewA || !crewB) return;
+
+    const [resA, resB] = await Promise.all([
+        fetch(`${API}/api/crew/teams/members/${encodeURIComponent(crewA)}`),
+        fetch(`${API}/api/crew/teams/members/${encodeURIComponent(crewB)}`)
+    ]);
+    const membersA = await resA.json();
+    const membersB = await resB.json();
+
+    document.getElementById('crewSubPlayerA').innerHTML = membersA.map(m => `<option value="${m}">${m}</option>`).join('');
+    document.getElementById('crewSubPlayerB').innerHTML = membersB.map(m => `<option value="${m}">${m}</option>`).join('');
+    document.getElementById('crewLabelA').innerText = `${crewA.toUpperCase()} PLAYER`;
+    document.getElementById('crewLabelB').innerText = `${crewB.toUpperCase()} PLAYER`;
+}
+
+async function createCrewMemberFixture() {
+    const tourId = document.getElementById('crewSubTourSelect').value;
+    const parentSel = document.getElementById('crewSubParentSelect');
+    const parentId = parentSel.value;
+    const group = parentSel.options[parentSel.selectedIndex]?.getAttribute('data-grp') || "Group A";
+    const playerA = document.getElementById('crewSubPlayerA').value;
+    const playerB = document.getElementById('crewSubPlayerB').value;
+
+    if (!tourId || !parentId || !playerA || !playerB) return alert("Select all fields!");
+
+    const res = await fetch(`${API}/api/crew/fixtures/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            tourId,
+            group,
+            stage: "Member Clash",
+            isSubFixture: true,
+            parentFixtureId: parentId,
+            playerA,
+            playerB
+        })
+    });
+    if (res.ok) alert("✅ Crew Member Clash Added!");
+}
+
+// Crew Result Centre
+async function loadCrewManagementFixtures() {
+    const tourId = document.getElementById('crewResTourSelect').value;
+    const container = document.getElementById('crewManagementList');
+    if (!tourId) return;
+
+    const res = await fetch(`${API}/api/crew/fixtures/${tourId}`);
+    const matches = await res.json();
+
+    container.innerHTML = matches.map(m => `
+        <div class="sub-box" style="background: ${m.isSubFixture ? 'rgba(16,185,129,0.05)' : 'rgba(0,0,0,0.3)'}; border: 1px solid ${m.isSubFixture ? 'var(--accent)' : '#1e293b'}; margin-bottom:10px; padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.6rem; color:${m.isSubFixture ? 'var(--accent)' : '#ec4899'}; font-weight:bold;">
+                    ${m.isSubFixture ? 'MEMBER CLASH' : 'CREW MATCH'} • ${m.group} • ${m.stage}
+                </span>
+                <button type="button" class="delete-btn" onclick="deleteCrewFixture('${m._id}')">X</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:0.85rem; margin-bottom:8px;">
+                <span>${m.playerA}</span>
+                <span style="color:var(--text-dim);">VS</span>
+                <span>${m.playerB}</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px;">
+                <input type="number" id="c-scA-${m._id}" value="${m.scoreA}" style="margin:0;">
+                <input type="number" id="c-scB-${m._id}" value="${m.scoreB}" style="margin:0;">
+                <button type="button" onclick="saveCrewScore('${m._id}')" class="btn-green" style="padding:8px 12px; margin:0; width:auto;">Save</button>
+            </div>
+            <div style="font-size:0.6rem; color:#64748b; margin-top:4px;">Status: ${m.status}</div>
+        </div>
+    `).join('');
+}
+
+async function saveCrewScore(id) {
+    const scoreA = document.getElementById(`c-scA-${id}`).value;
+    const scoreB = document.getElementById(`c-scB-${id}`).value;
+    const res = await fetch(`${API}/api/crew/fixtures/update-score/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scoreA: Number(scoreA), scoreB: Number(scoreB) })
+    });
+    const data = await res.json();
+    if (res.ok) {
+        alert("✅ " + data.message);
+        loadCrewManagementFixtures();
+    } else {
+        alert("❌ " + data.error);
+    }
+}
+
+async function deleteCrewFixture(id) {
+    if (!confirm("Delete this crew fixture?")) return;
+    await fetch(`${API}/api/crew/fixtures/${id}`, { method: 'DELETE' });
+    loadCrewManagementFixtures();
+}
+
+async function recalcCrewTable() {
+    const tourId = document.getElementById('crewResTourSelect').value;
+    if (!tourId) return alert("Select a Crew Tour first!");
+    const res = await fetch(`${API}/api/crew/recalculate/${tourId}`);
+    const data = await res.json();
+    alert(data.message || "Table Rebuilt!");
+}
+
+async function deleteCrewTournament() {
+    const tourId = document.getElementById('crewResTourSelect').value;
+    if (!tourId) return alert("Select a Crew Tour first!");
+    if (!confirm("⚠️ Permanently delete this Crew Tournament and all its matches/tables?")) return;
+    await fetch(`${API}/api/crew/tournaments/${tourId}`, { method: 'DELETE' });
+    alert("Crew Tournament deleted.");
+    loadCrewAdminData();
+}
+
+// Call inside loadAllDashboardData():
+
 // Inside your loadAllDashboardData(), populate cardPlayerSelect:
 
 
