@@ -2268,7 +2268,18 @@ input:disabled + .c-slider:before {
     font-weight: 800;
     cursor: pointer;
         }
-        
+        /* Music Playing Glow Effect */
+.music-playing {
+    animation: musicPulse 1.6s infinite ease-in-out;
+    border-color: #10b981 !important;
+    color: #10b981 !important;
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.5) !important;
+}
+
+@keyframes musicPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+    }
     </style>
 </head>
 <body>
@@ -4147,6 +4158,68 @@ loadAnnouncements();
         content.innerHTML = '<p style="text-align:center; color:#ef4444; padding:20px;">Duo Database Link Interrupted.</p>';
     }
         }
+        // --- SMART BACKGROUND MUSIC ENGINE ---
+const bgAudio = document.getElementById('bgMusicPlayer');
+const musicBtn = document.getElementById('musicToggleBtn');
+const musicIcon = document.getElementById('musicIcon');
+
+let isMusicPlaying = false;
+let userManuallyMuted = false;
+
+if (bgAudio) {
+    bgAudio.volume = 0.25; // Set pleasant background volume (25%)
+}
+
+function updateMusicUI(playing) {
+    isMusicPlaying = playing;
+    if (!musicIcon || !musicBtn) return;
+
+    if (playing) {
+        musicIcon.className = "fa-solid fa-music fa-beat";
+        musicBtn.classList.add('music-playing');
+    } else {
+        musicIcon.className = "fa-solid fa-volume-xmark";
+        musicBtn.classList.remove('music-playing');
+    }
+}
+
+function attemptAutoPlay() {
+    if (!bgAudio || userManuallyMuted || isMusicPlaying) return;
+
+    const playPromise = bgAudio.play();
+    if (playPromise !== undefined) {
+        playPromise.then(() => {
+            updateMusicUI(true);
+            // Cleanup listeners once audio starts
+            document.removeEventListener('touchstart', attemptAutoPlay);
+            document.removeEventListener('click', attemptAutoPlay);
+            document.removeEventListener('scroll', attemptAutoPlay);
+        }).catch(() => {
+            // Browser prevented unmuted autoplay before first touch; wait silently for first tap
+            updateMusicUI(false);
+        });
+    }
+}
+
+function toggleBgMusic() {
+    if (!bgAudio) return;
+
+    if (isMusicPlaying) {
+        bgAudio.pause();
+        userManuallyMuted = true;
+        updateMusicUI(false);
+    } else {
+        userManuallyMuted = false;
+        bgAudio.play().then(() => updateMusicUI(true)).catch(() => {});
+    }
+}
+
+// 1. Attempt instant autoplay on page load (Works immediately inside Android APK & Desktop)
+window.addEventListener('DOMContentLoaded', attemptAutoPlay);
+
+// 2. Seamless first-touch autoplay for strict mobile browsers (No permission dialog!)
+document.addEventListener('touchstart', attemptAutoPlay, { once: true });
+document.addEventListener('click', attemptAutoPlay, { once: true });
         // ==========================================
 // CREW TOURNAMENT VIEWER (INDEX.HTML)
 // ==========================================
@@ -5241,5 +5314,16 @@ window.addEventListener('appinstalled', () => {
         </div>
     </div>
 </div>
+    <!-- BACKGROUND ESPORTS MUSIC PLAYER -->
+<audio id="bgMusicPlayer" loop preload="auto">
+    <!-- Replace this URL with any direct .mp3 link (e.g. from GitHub/Catbox/Dropbox) -->
+    <source src="https://files.catbox.moe/qwggdp.mp3" type="audio/mpeg">
+</audio>
+
+<!-- Floating Compact Music Button (Sits neatly above your bottom dock) -->
+<button type="button" id="musicToggleBtn" onclick="event.stopPropagation(); toggleBgMusic();" title="Toggle Music" 
+        style="position:fixed; bottom:90px; right:16px; z-index:99990; background:rgba(15,23,42,0.9); border:1px solid #00e5ff; color:#00e5ff; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(8px); box-shadow:0 0 15px rgba(0,229,255,0.25); transition:0.3s; padding:0;">
+    <i id="musicIcon" class="fa-solid fa-volume-xmark"></i>
+</button>
 </body>
 </html>
