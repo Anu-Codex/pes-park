@@ -4158,37 +4158,35 @@ loadAnnouncements();
         content.innerHTML = '<p style="text-align:center; color:#ef4444; padding:20px;">Duo Database Link Interrupted.</p>';
     }
         }
-        // --- MULTI-TRACK PLAYLIST CONFIGURATION ---
+        
+    // --- BULLETPROOF MULTI-TRACK PLAYLIST ENGINE ---
 const nexusPlaylist = [
     "song1.mp3",
     "song2.mp3",
     "song3.mp3"
-    // Add more tracks here (e.g. "theme1.mp3", "ucl_anthem.mp3")
 ];
 
-const SHUFFLE_PLAYLIST = true; // Set to false if you want songs to play in exact order
-
+const SHUFFLE_PLAYLIST = true;
 let currentTrackIdx = 0;
 let isMusicPlaying = false;
 let userManuallyMuted = false;
 
-function initMusicPlaylist() {
+function getAudioElement() {
     const bgAudio = document.getElementById('bgMusicPlayer');
-    if (!bgAudio || nexusPlaylist.length === 0) return;
-
-    // Pick a random starting track if shuffle is enabled
-    if (SHUFFLE_PLAYLIST) {
-        currentTrackIdx = Math.floor(Math.random() * nexusPlaylist.length);
+    if (bgAudio && (!bgAudio.src || bgAudio.src === "" || bgAudio.src === window.location.href)) {
+        if (SHUFFLE_PLAYLIST) {
+            currentTrackIdx = Math.floor(Math.random() * nexusPlaylist.length);
+        }
+        bgAudio.src = nexusPlaylist[currentTrackIdx];
+        bgAudio.volume = 0.3;
+        
+        // Auto-play next track when current track ends
+        bgAudio.onended = playNextTrack;
+        bgAudio.onerror = (e) => {
+            console.error("❌ Audio File Load Error:", bgAudio.error);
+        };
     }
-
-    bgAudio.src = nexusPlaylist[currentTrackIdx];
-    bgAudio.volume = 0.25;
-
-    // Automatically play the next track when current song finishes
-    bgAudio.addEventListener('ended', playNextTrack);
-
-    // Attempt autoplay on boot
-    attemptAutoPlay();
+    return bgAudio;
 }
 
 function updateMusicUI(playing) {
@@ -4207,51 +4205,54 @@ function updateMusicUI(playing) {
 }
 
 function attemptAutoPlay() {
-    const bgAudio = document.getElementById('bgMusicPlayer');
-    if (!bgAudio || userManuallyMuted || isMusicPlaying) return;
+    if (userManuallyMuted || isMusicPlaying) return;
+    const bgAudio = getAudioElement();
+    if (!bgAudio) return;
 
-    bgAudio.volume = 0.25;
     const playPromise = bgAudio.play();
-
     if (playPromise !== undefined) {
         playPromise.then(() => {
             updateMusicUI(true);
-            document.removeEventListener('touchstart', attemptAutoPlay);
+            // ONLY remove listeners once audio is ACTUALLY playing
+            document.removeEventListener('touchend', attemptAutoPlay);
             document.removeEventListener('click', attemptAutoPlay);
-        }).catch(() => {
-            updateMusicUI(false);
+            console.log("🎵 Background Music Started!");
+        }).catch((err) => {
+            // Keep listeners active until a valid user tap succeeds
+            console.log("Waiting for valid tap to unlock audio...", err.name);
         });
     }
 }
 
 function playNextTrack() {
-    const bgAudio = document.getElementById('bgMusicPlayer');
+    const bgAudio = getAudioElement();
     if (!bgAudio || nexusPlaylist.length === 0) return;
 
     if (SHUFFLE_PLAYLIST && nexusPlaylist.length > 1) {
-        // Pick a random next track that isn't the exact same one
         let nextIdx;
         do {
             nextIdx = Math.floor(Math.random() * nexusPlaylist.length);
         } while (nextIdx === currentTrackIdx);
         currentTrackIdx = nextIdx;
     } else {
-        // Move to next in order and wrap back to 0 at the end
         currentTrackIdx = (currentTrackIdx + 1) % nexusPlaylist.length;
     }
 
     bgAudio.src = nexusPlaylist[currentTrackIdx];
-    bgAudio.volume = 0.25;
+    bgAudio.volume = 0.3;
     userManuallyMuted = false;
 
     bgAudio.play()
         .then(() => updateMusicUI(true))
-        .catch(err => console.error("Track switch error:", err));
+        .catch(err => {
+            console.error("Next track failed:", err);
+            alert("Audio Error: " + err.message);
+        });
 }
 
 function toggleBgMusic() {
-    const bgAudio = document.getElementById('bgMusicPlayer');
-    if (!bgAudio) return;
+    const bgAudio = getAudioElement();
+    if (!bgAudio) return alert("Audio tag missing in HTML!");
 
     if (isMusicPlaying) {
         bgAudio.pause();
@@ -4261,14 +4262,22 @@ function toggleBgMusic() {
         userManuallyMuted = false;
         bgAudio.play()
             .then(() => updateMusicUI(true))
-            .catch(err => console.error("Audio Play Error:", err));
+            .catch(err => {
+                console.error("Manual Play Failed:", err);
+                alert("Cannot play audio: " + err.name + " — " + err.message + "\n\nTip: Upload an mp3 directly to your GitHub folder as 'theme.mp3'.");
+            });
     }
 }
 
-// Initialize playlist on load + seamless first-touch autoplay
-window.addEventListener('DOMContentLoaded', initMusicPlaylist);
-document.addEventListener('touchstart', attemptAutoPlay, { once: true });
-document.addEventListener('click', attemptAutoPlay, { once: true });
+// 1. Setup on load
+window.addEventListener('DOMContentLoaded', () => {
+    getAudioElement();
+    attemptAutoPlay();
+});
+
+// 2. Listen for valid tap gestures (No { once: true } until playback succeeds!)
+document.addEventListener('touchend', attemptAutoPlay);
+document.addEventListener('click', attemptAutoPlay);
         // ==========================================
 // CREW TOURNAMENT VIEWER (INDEX.HTML)
 // ==========================================
