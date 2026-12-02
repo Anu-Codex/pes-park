@@ -4158,20 +4158,43 @@ loadAnnouncements();
         content.innerHTML = '<p style="text-align:center; color:#ef4444; padding:20px;">Duo Database Link Interrupted.</p>';
     }
         }
-        // --- SMART BACKGROUND MUSIC ENGINE ---
-const bgAudio = document.getElementById('bgMusicPlayer');
-const musicBtn = document.getElementById('musicToggleBtn');
-const musicIcon = document.getElementById('musicIcon');
+        // --- MULTI-TRACK PLAYLIST CONFIGURATION ---
+const nexusPlaylist = [
+    "song1.mp3",
+    "song2.mp3",
+    "song3.mp3"
+    // Add more tracks here (e.g. "theme1.mp3", "ucl_anthem.mp3")
+];
 
+const SHUFFLE_PLAYLIST = true; // Set to false if you want songs to play in exact order
+
+let currentTrackIdx = 0;
 let isMusicPlaying = false;
 let userManuallyMuted = false;
 
-if (bgAudio) {
-    bgAudio.volume = 0.25; // Set pleasant background volume (25%)
+function initMusicPlaylist() {
+    const bgAudio = document.getElementById('bgMusicPlayer');
+    if (!bgAudio || nexusPlaylist.length === 0) return;
+
+    // Pick a random starting track if shuffle is enabled
+    if (SHUFFLE_PLAYLIST) {
+        currentTrackIdx = Math.floor(Math.random() * nexusPlaylist.length);
+    }
+
+    bgAudio.src = nexusPlaylist[currentTrackIdx];
+    bgAudio.volume = 0.25;
+
+    // Automatically play the next track when current song finishes
+    bgAudio.addEventListener('ended', playNextTrack);
+
+    // Attempt autoplay on boot
+    attemptAutoPlay();
 }
 
 function updateMusicUI(playing) {
     isMusicPlaying = playing;
+    const musicIcon = document.getElementById('musicIcon');
+    const musicBtn = document.getElementById('musicToggleBtn');
     if (!musicIcon || !musicBtn) return;
 
     if (playing) {
@@ -4184,24 +4207,50 @@ function updateMusicUI(playing) {
 }
 
 function attemptAutoPlay() {
+    const bgAudio = document.getElementById('bgMusicPlayer');
     if (!bgAudio || userManuallyMuted || isMusicPlaying) return;
 
+    bgAudio.volume = 0.25;
     const playPromise = bgAudio.play();
+
     if (playPromise !== undefined) {
         playPromise.then(() => {
             updateMusicUI(true);
-            // Cleanup listeners once audio starts
             document.removeEventListener('touchstart', attemptAutoPlay);
             document.removeEventListener('click', attemptAutoPlay);
-            document.removeEventListener('scroll', attemptAutoPlay);
         }).catch(() => {
-            // Browser prevented unmuted autoplay before first touch; wait silently for first tap
             updateMusicUI(false);
         });
     }
 }
 
+function playNextTrack() {
+    const bgAudio = document.getElementById('bgMusicPlayer');
+    if (!bgAudio || nexusPlaylist.length === 0) return;
+
+    if (SHUFFLE_PLAYLIST && nexusPlaylist.length > 1) {
+        // Pick a random next track that isn't the exact same one
+        let nextIdx;
+        do {
+            nextIdx = Math.floor(Math.random() * nexusPlaylist.length);
+        } while (nextIdx === currentTrackIdx);
+        currentTrackIdx = nextIdx;
+    } else {
+        // Move to next in order and wrap back to 0 at the end
+        currentTrackIdx = (currentTrackIdx + 1) % nexusPlaylist.length;
+    }
+
+    bgAudio.src = nexusPlaylist[currentTrackIdx];
+    bgAudio.volume = 0.25;
+    userManuallyMuted = false;
+
+    bgAudio.play()
+        .then(() => updateMusicUI(true))
+        .catch(err => console.error("Track switch error:", err));
+}
+
 function toggleBgMusic() {
+    const bgAudio = document.getElementById('bgMusicPlayer');
     if (!bgAudio) return;
 
     if (isMusicPlaying) {
@@ -4210,14 +4259,14 @@ function toggleBgMusic() {
         updateMusicUI(false);
     } else {
         userManuallyMuted = false;
-        bgAudio.play().then(() => updateMusicUI(true)).catch(() => {});
+        bgAudio.play()
+            .then(() => updateMusicUI(true))
+            .catch(err => console.error("Audio Play Error:", err));
     }
 }
 
-// 1. Attempt instant autoplay on page load (Works immediately inside Android APK & Desktop)
-window.addEventListener('DOMContentLoaded', attemptAutoPlay);
-
-// 2. Seamless first-touch autoplay for strict mobile browsers (No permission dialog!)
+// Initialize playlist on load + seamless first-touch autoplay
+window.addEventListener('DOMContentLoaded', initMusicPlaylist);
 document.addEventListener('touchstart', attemptAutoPlay, { once: true });
 document.addEventListener('click', attemptAutoPlay, { once: true });
         // ==========================================
@@ -5314,16 +5363,22 @@ window.addEventListener('appinstalled', () => {
         </div>
     </div>
 </div>
-    <!-- BACKGROUND ESPORTS MUSIC PLAYER -->
-<audio id="bgMusicPlayer" loop preload="auto">
-    <!-- Replace this URL with any direct .mp3 link (e.g. from GitHub/Catbox/Dropbox) -->
-    <source src="https://files.catbox.moe/qwggdp.mp3" type="audio/mpeg">
-</audio>
+    <!-- MULTI-TRACK BACKGROUND MUSIC PLAYER (Notice 'loop' is removed) -->
+<audio id="bgMusicPlayer" preload="auto"></audio>
 
-<!-- Floating Compact Music Button (Sits neatly above your bottom dock) -->
-<button type="button" id="musicToggleBtn" onclick="event.stopPropagation(); toggleBgMusic();" title="Toggle Music" 
-        style="position:fixed; bottom:90px; right:16px; z-index:99990; background:rgba(15,23,42,0.9); border:1px solid #00e5ff; color:#00e5ff; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(8px); box-shadow:0 0 15px rgba(0,229,255,0.25); transition:0.3s; padding:0;">
-    <i id="musicIcon" class="fa-solid fa-volume-xmark"></i>
-</button>
+<!-- Floating Music Capsule (Play/Mute + Skip Track) -->
+<div style="position:fixed; bottom:90px; right:16px; z-index:99990; display:flex; gap:8px; align-items:center;">
+    <!-- Skip / Next Track Button -->
+    <button type="button" onclick="event.stopPropagation(); playNextTrack();" title="Next Track"
+            style="background:rgba(15,23,42,0.9); border:1px solid #334155; color:#94a3b8; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(8px); font-size:0.75rem; padding:0;">
+        <i class="fa-solid fa-forward-step"></i>
+    </button>
+
+    <!-- Play / Mute Button -->
+    <button type="button" id="musicToggleBtn" onclick="event.stopPropagation(); toggleBgMusic();" title="Toggle Music" 
+            style="background:rgba(15,23,42,0.9); border:1px solid #00e5ff; color:#00e5ff; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(8px); box-shadow:0 0 15px rgba(0,229,255,0.25); transition:0.3s; padding:0;">
+        <i id="musicIcon" class="fa-solid fa-volume-xmark"></i>
+    </button>
+</div>
 </body>
 </html>
