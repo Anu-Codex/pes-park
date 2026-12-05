@@ -643,6 +643,31 @@
         CONFIRM PLAYER REPLACEMENT
     </button>
 </div>
+            <!-- ADD PLAYER TO ONGOING SOLO TOURNAMENT -->
+<div class="sub-box" style="border-left: 4px solid #a855f7; background: rgba(168, 85, 247, 0.05); margin-top: 15px;">
+    <h4 style="color: #a855f7;"><i class="fa-solid fa-user-plus"></i> Add Player to Ongoing Solo Tour</h4>
+    <p style="font-size:0.7rem; color:var(--text-dim); margin-bottom:12px;">
+        Registers a player directly into an active Solo Tournament. They will immediately appear in the Points Table and Fixture dropdowns.
+    </p>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <label style="font-size:0.6rem; color:var(--text-dim);">1. SELECT ONGOING SOLO TOURNAMENT</label>
+        <span id="addSoloCountBadge" style="font-size:0.6rem; color:#a855f7; font-weight:800;"></span>
+    </div>
+    <select id="addSoloTourSelect" onchange="loadAvailableSoloPlayers(this.value)" style="border-color: #a855f7;">
+        <option value="">Select Solo Tournament...</option>
+    </select>
+
+    <label style="font-size:0.6rem; color:var(--text-dim); margin-top:8px; display:block;">2. SEARCH & SELECT PLAYER TO ADD</label>
+    <input type="text" id="addSoloPlayerSearch" placeholder="Type player name to filter..." oninput="filterAddSoloPlayers()" style="margin-bottom:8px;">
+    <select id="addSoloPlayerSelect">
+        <option value="">Select Solo Tournament First...</option>
+    </select>
+
+    <button type="button" onclick="executeAddSoloPlayer()" class="btn-green" style="background: #a855f7; color: white; width: 100%; margin-top: 10px; font-weight: 800;">
+        <i class="fa-solid fa-plus"></i> ADD TO POINTS TABLE & FIXTURES
+    </button>
+</div>
             <!-- UCL TOURNAMENT & QUALIFICATION STATION -->
 <div class="sub-box" style="border-left: 4px solid #0055ff; background: linear-gradient(180deg, rgba(0, 85, 255, 0.08) 0%, rgba(16, 25, 38, 0.6) 100%);">
     <h4 style="color: #38bdf8;"><i class="fa-solid fa-shield-halved"></i> UCL Control Center</h4>
@@ -1287,6 +1312,16 @@ if (delTeamSel && Array.isArray(teams)) {
     delTeamSel.innerHTML = '<option value="">Select Team to Delete...</option>' + 
         teams.map(t => `<option value="${t._id}">${t.name}</option>`).join('');
 }
+            // Cache all global players for the Solo Add tool
+window.cachedGlobalPlayers = players;
+
+// Populate ONLY Solo tournaments
+const soloTours = tours.filter(t => t.type === 'solo');
+const addSoloSel = document.getElementById('addSoloTourSelect');
+if (addSoloSel) {
+    addSoloSel.innerHTML = '<option value="">Select Ongoing Solo Tournament...</option>' +
+        soloTours.map(t => `<option value="${t._id}">${t.name}</option>`).join('');
+        }
 
             // Inside loadAllDashboardData():
 const uclSoloSel = document.getElementById('uclSoloTourSelect');
@@ -2559,6 +2594,118 @@ async function manualGroupFix() {
         alert("Connection to Duo Server failed.");
     } finally {
         btn.innerText = "EXECUTE GROUP MOVE";
+    }
+}
+        let availableSoloPlayersCache = [];
+
+// Load only players who are NOT already in the selected Solo tournament
+async function loadAvailableSoloPlayers(tourId) {
+    const playerSel = document.getElementById('addSoloPlayerSelect');
+    const badge = document.getElementById('addSoloCountBadge');
+    const searchInput = document.getElementById('addSoloPlayerSearch');
+    if (searchInput) searchInput.value = "";
+
+    if (!tourId) {
+        playerSel.innerHTML = '<option value="">Select Solo Tournament First...</option>';
+        if (badge) badge.innerText = "";
+        availableSoloPlayersCache = [];
+        return;
+    }
+
+    playerSel.innerHTML = '<option value="">Loading available players...</option>';
+
+    try {
+        const res = await fetch(`${API}/api/smart/participants/${tourId}`);
+        const currentParticipants = await res.json();
+        const existingLower = new Set((currentParticipants || []).map(name => name.trim().toLowerCase()));
+
+        if (badge) badge.innerText = `${existingLower.size} Active Players`;
+
+        // Use cached global players (or fetch if not cached yet)
+        let allPlayers = window.cachedGlobalPlayers;
+        if (!allPlayers) {
+            const pRes = await fetch(`${API}/api/players`);
+            allPlayers = await pRes.json();
+            window.cachedGlobalPlayers = allPlayers;
+        }
+
+        // Filter out players already registered in this tournament
+        availableSoloPlayersCache = allPlayers.filter(
+            p => p.name && !existingLower.has(p.name.trim().toLowerCase())
+        );
+
+        renderAvailableSoloDropdown(availableSoloPlayersCache);
+    } catch (err) {
+        console.error("Load available solo players error:", err);
+        playerSel.innerHTML = '<option value="">Error loading players</option>';
+    }
+}
+
+function renderAvailableSoloDropdown(list) {
+    const playerSel = document.getElementById('addSoloPlayerSelect');
+    if (!list || list.length === 0) {
+        playerSel.innerHTML = '<option value="">All matching players are already in this tour</option>';
+        return;
+    }
+    playerSel.innerHTML = '<option value="">Choose Player to Add...</option>' +
+        list.map(p => `<option value="${p.name}">${p.name}${p.teamName ? ` (${p.teamName})` : ''}</option>`).join('');
+}
+
+function filterAddSoloPlayers() {
+    const q = document.getElementById('addSoloPlayerSearch').value.trim().toLowerCase();
+    const filtered = availableSoloPlayersCache.filter(p => p.name.toLowerCase().includes(q));
+    renderAvailableSoloDropdown(filtered);
+}
+
+async function executeAddSoloPlayer() {
+    const tourId = document.getElementById('addSoloTourSelect').value;
+    const playerName = document.getElementById('addSoloPlayerSelect').value;
+
+    if (!tourId || !playerName) {
+        return alert("Please select both an ongoing Solo Tournament and a Player!");
+    }
+
+    const btn = event.target.closest('button');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> REGISTERING PLAYER...';
+    btn.disabled = true;
+
+    try {
+        const res = await fetch(`${API}/api/smart/register-player`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tourId, playerName })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+            alert(`✅ ${data.message}`);
+
+            // 1. Refresh the available players dropdown
+            await loadAvailableSoloPlayers(tourId);
+
+            // 2. Immediately refresh "2. Add Match" fixture dropdowns if this tour is currently selected
+            const sfTourSel = document.getElementById('sfTourSelect');
+            if (sfTourSel && sfTourSel.value === tourId) {
+                loadTourParticipants();
+            }
+            const akTourSel = document.getElementById('akTourSelect');
+            if (akTourSel && akTourSel.value === tourId) {
+                loadAKParticipants();
+            }
+            const repTourSel = document.getElementById('repTourSelect');
+            if (repTourSel && repTourSel.value === tourId) {
+                loadReplaceParticipants(tourId);
+            }
+        } else {
+            alert("❌ " + (data.error || "Failed to add player"));
+        }
+    } catch (err) {
+        console.error(err);
+        alert("❌ Server connection failed.");
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
     }
 }
         // Function to delete the entire Duo Tournament
