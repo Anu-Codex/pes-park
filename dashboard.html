@@ -3114,10 +3114,11 @@ async function syncUclDropdownsDirectly() {
     } catch (err) {
         console.error("Direct UCL dropdown sync failed:", err);
     }
+    syncUclDropdownsDirectly();
 }
 
 // Trigger directly on page load
-syncUclDropdownsDirectly();
+
         let cachedCelebrationPlayers = [];
 async function loadCelebrationPlayers() {
     try {
