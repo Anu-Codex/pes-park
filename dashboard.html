@@ -1318,20 +1318,7 @@ if (addSoloSel) {
         }
 
             // Inside loadAllDashboardData():
-const uclSoloSel = document.getElementById('uclSoloTourSelect');
-        if (uclSoloSel) {
-            uclSoloSel.innerHTML = '<option value="">Select Tour to Add to Pool...</option>' + allTourOpts;
-        }
 
-        const uclMainSel = document.getElementById('uclMainTourSelect');
-        if (uclMainSel) {
-            uclMainSel.innerHTML = '<option value="">Select Main UCL Tournament...</option>' + allTourOpts;
-        }
-
-        // Refresh connected qualification leagues badges
-        if (typeof loadUclAdminData === 'function') {
-            loadUclAdminData();
-        }
             
             
 
