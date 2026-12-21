@@ -1287,12 +1287,7 @@
             document.getElementById('repTourSelect').innerHTML = '<option>Select Tour...</option>' + tourOpts;
             document.getElementById('lockTourSelect').innerHTML = '<option>Select Tour...</option>' + tourOpts;
             
-            const duoOpts = duoTours.map(t => `<option value="${t._id}">${t.name} (DUO)</option>`).join('');
-            document.getElementById('dmTourSelect').innerHTML = '<option value="">Select Duo Tour...</option>' + duoOpts;
-            document.getElementById('mgTourSelect').innerHTML = '<option value="">Select Duo Tour...</option>' + duoOpts;
-            document.getElementById('siTourSelect').innerHTML = '<option value="">Select Duo Tour...</option>' + duoOpts;
-            document.getElementById('ieTourSelect').innerHTML = '<option value="">Select Duo Tour...</option>' + duoOpts;
-            document.getElementById('srTourSelect').innerHTML += duoOpts;
+            
             const mergeKeepSel = document.getElementById('mergeKeepSelect');
 const mergeDupSel = document.getElementById('mergeDupSelect');
 if (mergeKeepSel) mergeKeepSel.innerHTML = '<option value="">Select Primary Player...</option>' + pOpts;
