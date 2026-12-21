@@ -1243,7 +1243,7 @@
             const players = await pRes.json();
             const tours = await tRes.json();
             const teams = await teamRes.json();
-            const duoTours = await duoRes.json();
+            
 
             // Populate Player Selectors
             const pOpts = players.map(p => `<option value="${p._id}">${p.name}</option>`).join('');
